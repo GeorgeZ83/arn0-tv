@@ -1,4 +1,6 @@
-/* HDMI inputs via tizen.systeminfo (VIDEOSOURCE) and tizen.tvwindow. */
+
+/* HDMI and Live TV inputs via tizen.systeminfo (VIDEOSOURCE)
+   and tizen.tvwindow. */
 (function () {
     'use strict';
 
@@ -29,12 +31,19 @@
         }
     }
 
-    // Returns { 1: true, 2: false, ... } for HDMI ports the TV reports.
+    // Returns HDMI connection status.
     function hdmiStatus() {
         return sources().then(function (info) {
             var status = {};
-            (info.disconnected || []).forEach(function (s) { if (s.type === 'HDMI') status[s.number] = false; });
-            (info.connected || []).forEach(function (s) { if (s.type === 'HDMI') status[s.number] = true; });
+
+            (info.disconnected || []).forEach(function (s) {
+                if (s.type === 'HDMI') status[s.number] = false;
+            });
+
+            (info.connected || []).forEach(function (s) {
+                if (s.type === 'HDMI') status[s.number] = true;
+            });
+
             return status;
         });
     }
@@ -42,35 +51,87 @@
     function findHdmi(n) {
         return sources().then(function (info) {
             var all = (info.connected || []).concat(info.disconnected || []);
-            var src = all.find(function (s) { return s.type === 'HDMI' && s.number === n; });
+
+            var src = all.find(function (s) {
+                return s.type === 'HDMI' && s.number === n;
+            });
+
             if (!src) throw new Error('HDMI ' + n + ' is not reported by the TV');
+
             return src;
         });
     }
 
+    // Find the internal TV tuner.
+    function findTv() {
+        return sources().then(function (info) {
+            var all = (info.connected || []).concat(info.disconnected || []);
+
+            var src = all.find(function (s) {
+                return s.type === 'TV';
+            });
+
+            if (!src) throw new Error('TV tuner is not reported by the TV');
+
+            return src;
+        });
+    }
+
+    function tvAvailable() {
+        return findTv().then(function () {
+            return true;
+        }).catch(function () {
+            return false;
+        });
+    }
+
     function setSource(src) {
-        return call(function (ok, err) { tizen.tvwindow.setSource(src, ok, err, 'MAIN'); }, 'Switch input');
+        return call(function (ok, err) {
+            tizen.tvwindow.setSource(src, ok, err, 'MAIN');
+        }, 'Switch input');
     }
 
     function showFull() {
-        return call(function (ok, err) { tizen.tvwindow.show(ok, err, FULL, 'MAIN'); }, 'Show input');
+        return call(function (ok, err) {
+            tizen.tvwindow.show(ok, err, FULL, 'MAIN');
+        }, 'Show input');
     }
 
     function hide() {
-        return call(function (ok, err) { tizen.tvwindow.hide(ok, err, 'MAIN'); }, 'Hide input');
+        return call(function (ok, err) {
+            tizen.tvwindow.hide(ok, err, 'MAIN');
+        }, 'Hide input');
     }
 
     function openViewer() {
         return Apps.launch(VIEWER_APP);
     }
 
-    // Resolves to 'inapp' when the input is now showing inside the launcher, otherwise 'external'.
+    // Open internal Live TV using Samsung TV Viewer.
+    function openLiveTv() {
+        return findTv().then(function (src) {
+            return setSource(src).then(function () {
+                return openViewer();
+            });
+        });
+    }
+
+    // Existing HDMI opening functionality.
+    // Resolves to 'inapp' or 'external'.
     function open(hdmi, method) {
         return findHdmi(hdmi).then(function (src) {
             return setSource(src).then(function () {
                 if (method === 'switch') return 'external';
-                if (method === 'inapp') return showFull().then(function () { return 'inapp'; });
-                return openViewer().then(function () { return 'external'; });
+
+                if (method === 'inapp') {
+                    return showFull().then(function () {
+                        return 'inapp';
+                    });
+                }
+
+                return openViewer().then(function () {
+                    return 'external';
+                });
             });
         });
     }
@@ -80,6 +141,9 @@
         hdmiStatus: hdmiStatus,
         current: current,
         describeSource: describeSource,
+        findTv: findTv,
+        tvAvailable: tvAvailable,
+        openLiveTv: openLiveTv,
         open: open,
         hide: hide,
         openViewer: openViewer
