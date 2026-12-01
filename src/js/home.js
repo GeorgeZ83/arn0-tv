@@ -18,7 +18,8 @@
         lastFetch: 0,
         showEverything: false, // All apps: bypass the consumer filter
         tvMode: false,         // HDMI shown inside the launcher
-        hdmi: {}               // last known { port: connected }
+        hdmi: {},              // last known { port: connected }
+        tvAvailable: false     // Live TV tuner availability
     };
 
     // ---------- Tiles
@@ -107,22 +108,35 @@
     }
 
     function inputTile(input) {
-        var brand = findBrand(input.brand || '') || { bg: '#2a2f3a', fg: '#fff', mark: null };
         var wrap = el('div', 'input');
         var tile = el('div', 'tile');
-        tile.style.background = brand.bg;
-        if (brand.mark) tile.appendChild(markEl(brand));
         var meta = el('div', 'meta');
-        meta.appendChild(el('div', 'name', input.label));
-        var port = el('div', 'port');
-        var dot = el('span', 'dot');
-        port.appendChild(dot);
-        port.appendChild(document.createTextNode('HDMI ' + input.hdmi));
-        meta.appendChild(port);
+
+        if (input.kind === 'tv') {
+            tile.style.background = '#1e222b';
+            meta.appendChild(el('div', 'name', input.label));
+            var port = el('div', 'port');
+            var dot = el('span', 'dot');
+            port.appendChild(dot);
+            port.appendChild(document.createTextNode('Tuner'));
+            meta.appendChild(port);
+            wrap._dot = dot;
+        } else {
+            var brand = findBrand(input.brand || '') || { bg: '#2a2f3a', fg: '#fff', mark: null };
+            tile.style.background = brand.bg;
+            if (brand.mark) tile.appendChild(markEl(brand));
+            meta.appendChild(el('div', 'name', input.label));
+            var port = el('div', 'port');
+            var dot = el('span', 'dot');
+            port.appendChild(dot);
+            port.appendChild(document.createTextNode('HDMI ' + input.hdmi));
+            meta.appendChild(port);
+            wrap._dot = dot;
+        }
+
         tile.appendChild(meta);
         wrap.appendChild(tile);
-        wrap._item = { kind: 'input', hdmi: input.hdmi, label: input.label, method: input.method };
-        wrap._dot = dot;
+        wrap._item = input;
         return wrap;
     }
 
@@ -174,9 +188,16 @@
 
         var row2 = $('inputs-row');
         row2.innerHTML = '';
+        
+        // Render Live TV tile first if available
+        if (state.tvAvailable) {
+            row2.appendChild(inputTile({ kind: 'tv', label: 'Live TV' }));
+        }
+
         inputs().forEach(function (input) {
             if (!input.hidden) row2.appendChild(inputTile(input));
         });
+        
         $('inputs-section').classList.toggle('hidden', !row2.children.length);
         applyInputStatus();
         if (UI.isVisible('home')) UI.refresh();
@@ -184,11 +205,23 @@
 
     function applyInputStatus() {
         UI.children($('inputs-row')).forEach(function (tile) {
-            tile._dot.classList.toggle('on', state.hdmi[tile._item.hdmi] === true);
+            if (tile._item.kind === 'tv') {
+                // Optional: Live TV is always considered active/ready if available
+                tile._dot.classList.add('on');
+            } else {
+                tile._dot.classList.toggle('on', state.hdmi[tile._item.hdmi] === true);
+            }
         });
     }
 
     function refreshInputStatus() {
+        Inputs.tvAvailable().then(function (available) {
+            if (state.tvAvailable !== available) {
+                state.tvAvailable = available;
+                renderHome();
+            }
+        }).catch(function () {});
+
         if (!inputs().length) return;
         Inputs.hdmiStatus().then(function (status) {
             state.hdmi = status;
@@ -211,6 +244,7 @@
         var actions = [
             { label: 'Send installed app list to log', run: labDumpApps },
             { label: 'Read inputs', run: labReadInputs },
+            { label: 'Open Live TV tuner', run: function () { runLogged('Open Live TV', Inputs.openLiveTv()); } },
             { label: 'Open Samsung TV viewer only', run: function () { runLogged('Open TV viewer', Inputs.openViewer()); } }
         ];
         if (window.Sound) actions = actions.concat(Sound.actions());
@@ -263,6 +297,15 @@
             if (result === 'inapp') enterTvMode();
         }).catch(function (err) {
             UI.toast('Could not switch to ' + item.label + ': ' + DevLog.errorText(err));
+        });
+    }
+
+    function openLiveTv() {
+        UI.toast('Opening Live TV…');
+        runLogged('Open Live TV', Inputs.openLiveTv()).then(function () {
+            log('Current source now: ' + Inputs.describeSource(Inputs.current()));
+        }).catch(function (err) {
+            UI.toast('Could not open Live TV: ' + DevLog.errorText(err));
         });
     }
 
@@ -349,15 +392,6 @@
     }
 
     var listeners = [];
-    /*
-     * Hidden game code: Left and Right alternating three times.
-     *
-     * Two properties matter on a remote. It is matched against the tail of the last few keys,
-     * not with a position counter, because a held key repeats and one extra press would
-     * otherwise reset progress so the code could never complete. And it alternates rather than
-     * repeating a key, because both auto-repeat and sweeping along a row produce runs of the
-     * same key — a code made of runs fires by accident during ordinary browsing.
-     */
     var gameCode = [KEY.LEFT, KEY.RIGHT, KEY.LEFT, KEY.RIGHT, KEY.LEFT, KEY.RIGHT];
     var recentKeys = [];
 
@@ -416,9 +450,9 @@
                 if (item.kind === 'app') launchApp(item);
                 else if (item.kind === 'all') UI.show('all');
                 else if (item.kind === 'input') openInput(item);
+                else if (item.kind === 'tv') openLiveTv();
                 else if (item.kind === 'settings') UI.show('settings');
             },
-            // Home is the root: Back does nothing.
             onBack: function () { return true; }
         });
         $('gear')._item = { kind: 'settings' };
@@ -459,6 +493,12 @@
         updateClock();
         setInterval(updateClock, 10000);
         renderLab();
+
+        Inputs.tvAvailable().then(function (available) {
+            state.tvAvailable = available;
+            renderHome();
+        });
+
         var cached = readCache();
         if (cached && cached.length) setApps(cached);
         else renderHome();
@@ -475,7 +515,7 @@
             if (UI.isVisible('home')) Wallpaper.homeShown();
             if (Date.now() - state.lastFetch > REFRESH_AFTER_MS) setTimeout(loadApps, 1500);
         });
-        // With a cache, let the first frames and key presses through before the slow app list.
+
         setTimeout(loadApps, cached ? 2000 : 0);
         refreshInputStatus();
         log('Launcher started');
@@ -489,7 +529,6 @@
         inputs: inputs,
         setInputs: setInputs,
         hdmiStatus: function () { return state.hdmi; },
-        // An HDMI input shown inside the launcher: no screen saver over it.
         tvMode: function () { return state.tvMode; },
         refreshInputStatus: refreshInputStatus,
         renderLab: renderLab,
