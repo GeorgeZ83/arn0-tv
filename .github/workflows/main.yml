@@ -1,0 +1,39 @@
+name: Build Tizen WGT
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install ZIP utility
+        run: sudo apt-get update && sudo apt-get install -y zip unzip
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          elif [ -f package.json ]; then
+            npm install
+          fi
+
+      - name: Build unsigned WGT
+        run: chmod +x scripts/build.sh && ./scripts/build.sh
+
+      - name: Upload WGT artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: arn0-launcher-wgt
+          path: dist/arn0-launcher.wgt
+          if-no-files-found: error
+          retention-days: 30
