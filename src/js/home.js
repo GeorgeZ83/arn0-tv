@@ -136,7 +136,8 @@
 
         tile.appendChild(meta);
         wrap.appendChild(tile);
-        wrap._item = input;
+        wrap._item = input.kind === 'tv' ? input
+            : { kind: 'input', hdmi: input.hdmi, label: input.label, method: input.method };
         return wrap;
     }
 
@@ -260,13 +261,16 @@
         });
         var list = $('lab-list');
         list.innerHTML = '';
+        UI.resetScroll(list);
         actions.forEach(function (a) {
             var li = el('li', '', a.label);
             li._item = { kind: 'lab', run: a.run };
             list.appendChild(li);
         });
         DevLog.onLine(function () {
-            $('lab-log').textContent = DevLog.lines().slice(-26).join('\n');
+            var logEl = $('lab-log');
+            logEl.textContent = DevLog.lines().slice(-200).join('\n');
+            logEl.scrollTop = logEl.scrollHeight;
         });
     }
 
@@ -449,7 +453,7 @@
             activate: function (item) {
                 if (item.kind === 'app') launchApp(item);
                 else if (item.kind === 'all') UI.show('all');
-                else if (item.kind === 'input') openInput(item);
+                else if (item.kind === 'input' || item.hdmi) openInput(item);
                 else if (item.kind === 'tv') openLiveTv();
                 else if (item.kind === 'settings') UI.show('settings');
             },
@@ -466,6 +470,12 @@
         });
 
         UI.register('lab', {
+            onShow: function () {
+                // Lab is display:none while closed, so refill and pin to the newest line each time it opens.
+                var logEl = $('lab-log');
+                logEl.textContent = DevLog.lines().slice(-200).join(String.fromCharCode(10));
+                logEl.scrollTop = logEl.scrollHeight;
+            },
             el: $('lab'),
             rows: function () { return UI.children($('lab-list')).map(function (li) { return [li]; }); },
             activate: function (item) { item.run(); },

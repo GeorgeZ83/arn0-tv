@@ -22,7 +22,9 @@ window.BRANDS = [
     // Consoles (used by inputs in config.js)
     { key: 'playstation', mark: 'playstation', bg: 'linear-gradient(135deg,#00205c,#0070d1)', fg: '#fff' },
     { key: 'xbox', mark: 'xbox', bg: 'linear-gradient(135deg,#0a3a0a,#16a016)', fg: '#fff' },
-    { key: 'switch', mark: 'nintendoswitch', bg: 'linear-gradient(135deg,#b3000e,#ff2a2a)', fg: '#fff' }
+    { key: 'switch', mark: 'nintendoswitch', bg: 'linear-gradient(135deg,#b3000e,#ff2a2a)', fg: '#fff' },
+    { key: 'pc', mark: 'pc', bg: 'linear-gradient(135deg,#1e293b,#334155)', fg: '#fff' },
+    { key: 'windows', mark: 'windows', bg: 'linear-gradient(135deg,#004a8f,#0078d4)', fg: '#fff' }
 ];
 
 window.findBrand = function (keyOrApp) {

@@ -20,6 +20,8 @@
         { key: 'playstation', label: 'PlayStation' },
         { key: 'xbox', label: 'Xbox' },
         { key: 'switch', label: 'Nintendo Switch' },
+        { key: 'pc', label: 'PC' },
+        { key: 'windows', label: 'Windows' },
         { key: '', label: 'None' }
     ];
 

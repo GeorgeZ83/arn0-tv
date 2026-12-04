@@ -413,6 +413,7 @@ h1, h2 {
     margin: 0;
     padding: 0;
     list-style: none;
+    transition: transform 0.18s ease-out;
 }
 
 /*
@@ -702,14 +703,22 @@ h1, h2 {
 
 /* ---------- Lab ---------- */
 
-.lab-list {
+.lab-window {
     position: absolute;
     top: 220px;
+    bottom: 100px;
     left: var(--edge);
     width: 860px;
+    overflow: hidden;
+}
+
+.lab-list {
+    position: relative;
+    width: 100%;
     margin: 0;
     padding: 0;
     list-style: none;
+    transition: transform 0.18s ease-out;
 }
 
 .lab-list li {
@@ -728,7 +737,7 @@ h1, h2 {
 .lab-log {
     position: absolute;
     top: 220px;
-    bottom: 120px;
+    bottom: 100px;
     left: 1040px;
     right: var(--edge);
     margin: 0;

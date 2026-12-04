@@ -185,7 +185,7 @@
     function ensureVisible(item) {
         var track = item.parentNode;
         var horizontal = track.classList.contains('row-track');
-        var vertical = track.classList.contains('grid') || track.classList.contains('vtrack');
+        var vertical = track.classList.contains('grid') || track.classList.contains('vtrack') || track.classList.contains('settings-list') || track.id === 'lab-list';
         if (!horizontal && !vertical) return;
         var port = track.parentNode;
         var size = horizontal ? port.clientWidth
